@@ -1,0 +1,774 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>工事日 予約システム 試作</title>
+<meta name="claude:search" content="団地の入居者が、団地・棟・部屋番号を選び、希望の日付を入力して午前か午後を選ぶと、6桁の受付番号が出る予約画面の試作です。受付番号による予約の変更・取消と、事務員が予約の状態を直してメールの送信を試す管理表の画面もあります。入力した内容はこのブラウザの中だけに残り、実際のメールは送られません。工事日予約フォームの動作確認用です。">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=swap">
+<style>
+/* layout: 上に切り替えタブ。入居者の画面は幅390pxのスマホ表示、管理表などは全幅 */
+:root{
+  --green:#0F6E64; --green-dark:#0B544C; --green-soft:#E3F0ED; --green-line:#BFD8D3;
+  --ink:#1A2B2B; --muted:#5E7373; --line:#DCE7E4; --field:#CBDCD8; --bg:#F7F9F8; --page:#E6ECEA;
+  --orange:#B4531F; --amber-bg:#FBF2E9; --amber-line:#E8D3B8; --amber-ink:#6B4A28; --grey:#EEF2F1; --grey-ink:#7B8C8B;
+  color-scheme: light;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--page);color:var(--ink);font-family:'Noto Sans JP',system-ui,sans-serif;font-size:16px;line-height:1.5}
+button,input,select,textarea{font-family:inherit;color:var(--ink)}
+:focus-visible{outline:3px solid #F2B84B;outline-offset:2px}
+.wrap{max-width:1360px;margin:0 auto;padding:0 16px 40px}
+.banner{background:var(--amber-bg);border-bottom:1px solid var(--amber-line);color:var(--amber-ink);font-size:14px;padding:10px 16px;text-align:center}
+.tabs{display:flex;gap:8px;flex-wrap:wrap;padding:16px 0}
+.tab{min-height:44px;padding:0 16px;font-size:15px;font-weight:700;background:#fff;border:2px solid var(--green-line);border-radius:8px;color:var(--green);cursor:pointer}
+.tab[aria-selected="true"]{background:var(--green);border-color:var(--green);color:#fff}
+.phone{width:100%;max-width:390px;margin:8px auto 0;background:var(--bg);border:1px solid #B7C8C4;box-shadow:0 2px 10px rgba(20,60,50,.12);display:flex;flex-direction:column;min-height:760px}
+.hd{background:var(--green);color:#fff;padding:18px 20px 16px;display:flex;flex-direction:column;gap:4px}
+.hd .s{font-size:13px;letter-spacing:.08em;opacity:.9}
+.hd .t{font-size:21px;font-weight:700}
+.body{flex-grow:1;padding:20px;display:flex;flex-direction:column;gap:16px}
+.ft{border-top:1px solid var(--line);padding:14px 20px;background:#fff;display:flex;flex-direction:column;gap:6px}
+.step{font-size:13px;color:var(--muted);font-weight:500}
+h1{margin:0;font-size:24px;font-weight:700;line-height:1.45;text-wrap:balance}
+h2{margin:0;font-size:17px;font-weight:700}
+.fld{display:flex;flex-direction:column;gap:6px}
+.fld label,.lbl{font-size:16px;font-weight:500}
+.inp{width:100%;min-height:60px;padding:0 14px;font-size:20px;font-weight:700;background:#fff;border:2px solid var(--green);border-radius:10px}
+.inp.soft{border-color:var(--field);font-weight:400}
+.inp.invalid{border-color:var(--orange);background:#FFF9F5}
+.hint{font-size:14px;color:var(--muted);line-height:1.6}
+.err{font-size:15px;font-weight:700;color:var(--orange);line-height:1.5}
+.btn{display:flex;align-items:center;justify-content:center;width:100%;min-height:64px;background:var(--green);border:2px solid var(--green);border-radius:10px;font-size:21px;font-weight:700;color:#fff;cursor:pointer}
+.btn:hover{background:var(--green-dark)}
+.btn.sec{background:#fff;color:var(--green);font-size:19px;min-height:60px}
+.btn.danger{background:#fff;border-color:var(--orange);color:var(--orange);font-size:18px;min-height:54px}
+.link{background:none;border:none;padding:6px 0;font-size:16px;font-weight:500;color:var(--green);text-decoration:underline;cursor:pointer;text-align:left}
+.back{text-decoration:none}
+.note{background:var(--green-soft);border-radius:8px;padding:10px 14px;font-size:14px;color:#2F514C;line-height:1.6}
+.warn{background:var(--amber-bg);border:1px solid var(--amber-line);border-radius:10px;padding:10px 14px;font-size:14px;color:var(--amber-ink);line-height:1.6}
+.warn.top{display:flex;flex-direction:column;gap:10px;font-size:15px}
+.warn .big{font-size:22px;font-weight:700;letter-spacing:.04em}
+.warn button{align-self:flex-start;min-height:44px;padding:0 16px;font-size:15px;font-weight:700;background:#fff;border:2px solid var(--orange);color:var(--orange);border-radius:8px;cursor:pointer}
+.card{background:#fff;border:1px solid var(--line);border-radius:10px;padding:14px 16px;display:flex;flex-direction:column;gap:6px}
+.card.strong{border:2px solid var(--green);padding:16px}
+.no{font-size:40px;font-weight:700;letter-spacing:.14em;font-variant-numeric:tabular-nums;color:var(--green);line-height:1.2}
+.pill{align-self:flex-start;padding:4px 12px;background:var(--green);border-radius:999px;font-size:13px;font-weight:700;color:#fff}
+.pill.amber{background:var(--orange)}
+.pill.grey{background:#6F8180}
+.when{font-size:22px;font-weight:700;color:var(--green);line-height:1.4}
+.confirm{background:#fff;border:1px solid var(--line);border-radius:10px;overflow:hidden}
+.crow{display:flex;align-items:center;gap:10px;min-height:40px;padding:2px 4px 2px 16px}
+.cl{width:92px;flex:none;font-size:13px;color:var(--muted)}
+.cv{flex-grow:1;min-width:0;font-size:17px;font-weight:700;overflow-wrap:anywhere}
+.fix{flex:none;min-width:56px;min-height:44px;background:none;border:none;font-size:15px;font-weight:700;color:var(--green);text-decoration:underline;cursor:pointer}
+.sep1{height:1px;background:#E8EFED}.sep2{height:2px;background:var(--line)}
+.slots{display:flex;gap:12px}
+.slot{flex:1 1 0;min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:76px;border-radius:10px;border:2px solid var(--green);background:#fff;color:var(--ink);cursor:pointer}
+.slot .sl{font-size:22px;font-weight:700}.slot .ss{font-size:14px;font-weight:500;color:var(--green)}
+.slot.few .ss{color:var(--orange)}
+.slot.on{background:var(--green);color:#fff}.slot.on .ss{color:#D8EEE9}
+.slot.off{background:var(--grey);border-color:#C9D4D2;color:var(--grey-ink);cursor:not-allowed}.slot.off .ss{color:var(--grey-ink)}
+.mailbox{border:1px solid var(--line);background:#fff;border-radius:10px;padding:10px 14px}
+.mailbox summary{cursor:pointer;font-size:14px;font-weight:700;color:var(--green)}
+pre.mailtext{margin:8px 0 0;white-space:pre-wrap;word-break:break-word;font-family:inherit;font-size:14px;line-height:1.7;color:var(--ink)}
+.muted{font-size:13px;color:var(--muted);line-height:1.6}
+/* 管理表 */
+.sheet-hd{background:var(--green);color:#fff;padding:16px 24px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;border-radius:8px 8px 0 0}
+.sheet-hd .t{font-size:19px;font-weight:700}.sheet-hd .s{font-size:12px;letter-spacing:.08em;opacity:.9}
+.sheet{background:var(--bg);border:1px solid #B7C8C4;border-radius:0 0 8px 8px;padding:20px 24px;display:flex;flex-direction:column;gap:18px}
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:14px}
+.tile{background:#fff;border:1px solid var(--line);border-radius:10px;padding:12px 16px;display:flex;flex-direction:column;gap:2px}
+.tile .k{font-size:13px;color:var(--muted)}.tile .v{font-size:30px;font-weight:700;font-variant-numeric:tabular-nums}.tile .v small{font-size:15px;font-weight:500;color:var(--muted)}
+.tile.send{background:var(--green-soft);border-color:var(--green-line);gap:8px}
+.tile.send button{min-height:48px;font-size:16px;font-weight:700;color:#fff;background:var(--green);border:none;border-radius:8px;cursor:pointer}
+.tile.send button:disabled{background:#8AA9A4;cursor:not-allowed}
+.cols{display:grid;grid-template-columns:minmax(300px,420px) minmax(0,1fr);gap:20px;align-items:start}
+@media (max-width:900px){.cols{grid-template-columns:1fr}}
+.scroll{overflow-x:auto;background:#fff;border:1px solid var(--line);border-radius:10px}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{background:#F1F5F4;text-align:left;padding:10px 12px;font-weight:700;color:#43635E;white-space:nowrap}
+td{padding:8px 12px;border-top:1px solid #E8EFED;vertical-align:top}
+td.num,th.num{text-align:right;font-variant-numeric:tabular-nums}
+.sel{font-size:14px;padding:6px 8px;border:1px solid var(--field);border-radius:6px;background:#fff}
+.sel.st-pend{background:var(--amber-bg)}.sel.st-req{background:#F3F1EE}
+.rem{width:150px;font-size:14px;padding:6px 8px;border:1px solid var(--field);border-radius:6px}
+.tel{color:var(--orange);font-weight:700}.mail-ok{color:var(--green)}
+.memo{margin-top:4px;font-size:12px;color:var(--orange);display:flex;gap:6px;align-items:flex-start}
+.memo button{border:none;background:none;color:var(--orange);cursor:pointer;font-size:14px;padding:0 4px}
+.flash{background:var(--amber-bg);border:1px solid var(--amber-line);border-radius:8px;padding:10px 14px;font-size:14px;color:var(--amber-ink)}
+.toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.toolbar label{font-size:14px;font-weight:700}
+/* メール・ガイド */
+.panel{background:#fff;border:1px solid var(--line);border-radius:10px;padding:20px 24px;margin-top:8px;display:flex;flex-direction:column;gap:12px;max-width:900px}
+.panel ol,.panel ul{margin:0;padding-left:22px;display:flex;flex-direction:column;gap:6px}
+.maillist{display:flex;flex-direction:column;gap:8px;max-width:900px;margin-top:8px}
+.maillist details{background:#fff;border:1px solid var(--line);border-radius:8px;padding:10px 14px}
+.maillist summary{cursor:pointer;font-size:14px}
+.tag{display:inline-block;padding:1px 8px;border-radius:999px;background:var(--green-soft);color:#2F514C;font-size:12px;font-weight:700;margin-right:6px}
+.tag.office{background:var(--amber-bg);color:var(--amber-ink)}
+textarea{width:100%;min-height:120px;padding:10px 12px;font-size:15px;border:2px solid var(--field);border-radius:8px}
+.sm{min-height:44px;padding:0 16px;font-size:15px;font-weight:700;background:#fff;border:2px solid var(--green);color:var(--green);border-radius:8px;cursor:pointer}
+.sm.red{border-color:var(--orange);color:var(--orange)}
+.overlay{position:fixed;inset:0;background:rgba(20,40,40,.5);display:flex;align-items:center;justify-content:center;padding:20px;z-index:10}
+.dialog{background:#fff;border-radius:12px;padding:22px;max-width:360px;width:100%;display:flex;flex-direction:column;gap:14px}
+.dialog .row{display:flex;gap:10px}.dialog .row button{flex:1;min-height:52px;font-size:17px;font-weight:700;border-radius:8px;cursor:pointer}
+.dialog .ok{background:var(--orange);border:2px solid var(--orange);color:#fff}.dialog .no2{background:#fff;border:2px solid var(--green);color:var(--green)}
+@media (max-width:430px){.phone{border:none;box-shadow:none}.wrap{padding:0 0 32px}.tabs{padding:12px 12px}.panel,.maillist{margin-left:12px;margin-right:12px}.sheet-hd{border-radius:0}.sheet{padding:16px 12px;border-radius:0}}
+@media (prefers-reduced-motion:no-preference){.btn,.tab,.slot{transition:background .15s}}
+</style>
+</head>
+<body>
+<div class="banner" id="banner">試作版です。入力した内容と受付番号は、このブラウザの中にだけ残ります。実際のメールは送られません。日付・団地・名前・番号は、すべて見本です。</div>
+<div class="wrap" id="app"></div>
+<script>
+"use strict";
+var PHONE = "0120-000-000";
+var STORE_KEY = "inomata-proto-v1";
+var CONSUMING = ["仮予約", "確定", "完了"];
+var STATES = ["仮予約", "確定", "却下", "日程変更依頼", "完了", "キャンセル"];
+var SLOT_LABEL = { am: "午前", pm: "午後" };
+var SLOT_TIME = { am: "9時〜12時", pm: "13時〜17時" };
+var MAIL_LIMIT = 100;
+var FAIL_LIMIT = 10;
+var BUCKET_MS = 10 * 60 * 1000;
+var LOCK_MS = 30 * 60 * 1000;
+var FEW_LEFT = 2;
+var WD = ["日", "月", "火", "水", "木", "金", "土"];
+
+/* 日程マスタ（試作用）。値は上限件数。0は「受付なし」、日付が無いのは「受付しない日」 */
+var DANCHI = [
+  { id: "sakura", name: "さくら台団地", buildings: ["1棟", "2棟", "3棟", "4棟"], slots: {
+    "2026-12-21": { am: 2, pm: 3 }, "2026-12-22": { am: 3, pm: 3 }, "2026-12-23": { am: 3, pm: 3 },
+    "2026-12-24": { am: 3, pm: 3 }, "2026-12-25": { am: 3, pm: 2 } } },
+  { id: "midori", name: "みどり町団地", buildings: ["A棟", "B棟", "C棟"], slots: {
+    "2026-12-22": { am: 3, pm: 3 }, "2026-12-24": { am: 3, pm: 3 }, "2026-12-28": { am: 3, pm: 0 } } },
+  { id: "kitahama", name: "北浜団地", buildings: ["1号棟", "2号棟"], slots: {
+    "2026-12-21": { am: 3, pm: 3 }, "2026-12-22": { am: 3, pm: 3 }, "2026-12-23": { am: 3, pm: 3 } } },
+  { id: "chuo", name: "中央ハイツ", buildings: ["本館", "別館"], slots: {
+    "2026-12-25": { am: 3, pm: 3 }, "2026-12-28": { am: 3, pm: 3 } } },
+  { id: "nishi", name: "西が丘団地", buildings: ["1棟", "2棟", "3棟"], slots: {
+    "2026-12-28": { am: 3, pm: 3 }, "2026-12-29": { am: 3, pm: 3 } } }
+];
+
+/* ---------- 小さな部品 ---------- */
+function pad(n) { return String(n).padStart(2, "0"); }
+function esc(s) {
+  return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) {
+    return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+  });
+}
+function toHalf(s) {
+  return String(s || "").replace(/[０-９]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xFEE0); })
+    .replace(/[－−‐]/g, "-").replace(/　/g, " ");
+}
+function parseDate(s) {
+  var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || "");
+  if (!m) return null;
+  var d = new Date(+m[1], +m[2] - 1, +m[3]);
+  return d.getMonth() === +m[2] - 1 ? d : null;
+}
+function fmtDate(s) { var d = parseDate(s); return (d.getMonth() + 1) + "月" + d.getDate() + "日（" + WD[d.getDay()] + "）"; }
+function fmtShort(s) { var d = parseDate(s); return pad(d.getMonth() + 1) + "/" + pad(d.getDate()); }
+function fmtTs(ts) { var d = new Date(ts); return pad(d.getMonth() + 1) + "/" + pad(d.getDate()) + " " + pad(d.getHours()) + ":" + pad(d.getMinutes()); }
+function danchiOf(id) { return DANCHI.filter(function (d) { return d.id === id; })[0]; }
+function findRes(no) { return S.reservations.filter(function (r) { return r.no === no; })[0]; }
+function slotKey(r) { return r.danchiId + r.date + r.slot; }
+
+/* ---------- データの保存 ---------- */
+var persist = true;
+try { localStorage.setItem(STORE_KEY + "-t", "1"); localStorage.removeItem(STORE_KEY + "-t"); } catch (e) { persist = false; }
+function mk(i, o) {
+  var t = Date.now() - i * 5 * 3600000;
+  var base = { remark: "", createdAt: t, updatedAt: t, pendingMail: null, lastNotice: null, channel: "入居者", memo: "" };
+  for (var k in o) base[k] = o[k];
+  return base;
+}
+function seed() {
+  var sk = function (date, slot) { return "sakura" + date + slot; };
+  var L = [
+    mk(1, { no: "482915", danchiId: "sakura", danchi: "さくら台団地", bldg: "1棟", room: "203", name: "山田 太郎", tel: "090-1234-5678", mail: "yamada@example.com", date: "2026-12-22", slot: "pm", status: "確定", lastNotice: { type: "M02", slotId: sk("2026-12-22", "pm") } }),
+    mk(2, { no: "307164", danchiId: "sakura", danchi: "さくら台団地", bldg: "2棟", room: "418", name: "佐藤 花子", tel: "080-2222-3333", mail: "sato@example.com", date: "2026-12-22", slot: "am", status: "仮予約" }),
+    mk(3, { no: "951028", danchiId: "sakura", danchi: "さくら台団地", bldg: "1棟", room: "105", name: "鈴木 一郎", tel: "03-1111-2222", mail: "", date: "2026-12-23", slot: "pm", status: "仮予約" }),
+    mk(4, { no: "616433", danchiId: "sakura", danchi: "さくら台団地", bldg: "3棟", room: "302", name: "高橋 幸子", tel: "090-4444-5555", mail: "takahashi@example.com", date: "2026-12-24", slot: "am", status: "確定", lastNotice: { type: "M02", slotId: sk("2026-12-24", "am") } }),
+    mk(5, { no: "270859", danchiId: "sakura", danchi: "さくら台団地", bldg: "3棟", room: "511", name: "渡辺 健", tel: "090-6666-7777", mail: "watanabe@example.com", date: "2026-12-21", slot: "pm", status: "日程変更依頼", remark: "工事車両の都合で、この日は難しくなりました。", lastNotice: { type: "M04", slotId: sk("2026-12-21", "pm") } }),
+    mk(6, { no: "135790", danchiId: "sakura", danchi: "さくら台団地", bldg: "2棟", room: "101", name: "田中 一郎", tel: "090-8888-9999", mail: "tanaka@example.com", date: "2026-12-21", slot: "am", status: "確定", lastNotice: { type: "M02", slotId: sk("2026-12-21", "am") } }),
+    mk(7, { no: "246801", danchiId: "sakura", danchi: "さくら台団地", bldg: "4棟", room: "408", name: "伊藤 美咲", tel: "080-1010-2020", mail: "ito@example.com", date: "2026-12-21", slot: "am", status: "仮予約" })
+  ];
+  return { v: 1, reservations: L, mails: [], fails: {}, lockUntil: 0, lockNotified: false, sendResult: "", notes: "" };
+}
+function load() {
+  try { var t = localStorage.getItem(STORE_KEY); if (t) { var o = JSON.parse(t); if (o && o.v === 1) return o; } } catch (e) {}
+  return null;
+}
+function save() { try { localStorage.setItem(STORE_KEY, JSON.stringify(S)); } catch (e) {} }
+var S = load() || seed();
+
+/* ---------- 枠の計算（仕様書5章） ---------- */
+function capOf(did, date, slot) { var d = danchiOf(did), s = d && d.slots[date]; return s ? (s[slot] || 0) : 0; }
+function usedOf(did, date, slot) {
+  return S.reservations.filter(function (r) { return r.danchiId === did && r.date === date && r.slot === slot && CONSUMING.indexOf(r.status) >= 0; }).length;
+}
+function slotInfo(did, date, slot) {
+  var cap = capOf(did, date, slot);
+  if (!cap) return { kind: "none", cap: 0, used: 0, left: 0 };
+  var used = usedOf(did, date, slot), left = cap - used;
+  return { kind: left <= 0 ? "full" : (left <= FEW_LEFT ? "few" : "ok"), cap: cap, used: used, left: left };
+}
+function openDates(did) {
+  var d = danchiOf(did);
+  return Object.keys(d.slots).filter(function (k) { return d.slots[k].am > 0 || d.slots[k].pm > 0; }).sort();
+}
+function openDatesText(did) {
+  var ds = openDates(did);
+  if (!ds.length) return "";
+  var seq = ds.length > 1;
+  for (var i = 1; i < ds.length; i++) { if (Math.round((parseDate(ds[i]) - parseDate(ds[i - 1])) / 86400000) !== 1) { seq = false; break; } }
+  return seq ? fmtDate(ds[0]) + "〜" + fmtDate(ds[ds.length - 1]) : ds.map(fmtDate).join("、");
+}
+function hasActive(did, bldg, room, exceptNo) {
+  return S.reservations.some(function (r) { return r.no !== exceptNo && r.danchiId === did && r.bldg === bldg && r.room === room && CONSUMING.indexOf(r.status) >= 0; });
+}
+function genNo() {
+  var no;
+  do {
+    var a = new Uint32Array(1);
+    (window.crypto || window.msCrypto).getRandomValues(a);
+    no = String(100000 + (a[0] % 900000));
+  } while (findRes(no));
+  return no;
+}
+
+/* ---------- メール（試作では記録するだけ） ---------- */
+var MAIL_KIND = { M01: "受付", M02: "確定", M03: "却下", M04: "日程変更依頼", M05: "変更・取消", M07: "新規予約通知", M09: "停止の通知" };
+function mailText(type, r, x) {
+  if (type === "M09") return { subject: x.subject, body: x.body };
+  var where = r.danchi + " " + r.bldg + " " + r.room + "号室";
+  var when = fmtDate(r.date) + " " + SLOT_LABEL[r.slot];
+  var sign = "\n\n猪股電機\nお問い合わせ　" + PHONE + "（平日9時〜17時）";
+  if (type === "M01") return { subject: "【猪股電機】工事日のお申し込みを受け付けました",
+    body: r.name + " 様\n\n工事日のお申し込みを受け付けました。確定のご連絡まで、いましばらくお待ちください。\n\n受付番号：" + r.no + "\nお住まい：" + where + "\nご希望：" + when + "\n\n変更・取り消しは、ご予約の確認画面で、受付番号とお部屋番号を入力してください。お電話でも承ります。" + sign };
+  if (type === "M02") return { subject: "【猪股電機】工事日が決まりました",
+    body: r.name + " 様\n\n工事日が決まりました。\n\n日程：" + when + "（" + SLOT_TIME[r.slot] + "のあいだにお伺いします）\nお住まい：" + where + "\n受付番号：" + r.no + "\n\n【仮】当日の注意の文面は、先方と確認して入れます。\n変更・取り消しは、ご予約の確認画面、またはお電話でお願いします。" + sign };
+  if (type === "M03") return { subject: "【猪股電機】工事日のお申し込みについて",
+    body: r.name + " 様\n\nお申し込みの内容では、お受けできませんでした。\n\n理由：" + (r.remark || "（備考なし）") + "\n\nお手数ですが、あらためてお申し込みください。" + sign };
+  if (type === "M04") return { subject: "【猪股電機】工事日の選び直しをお願いします",
+    body: r.name + " 様\n\nお申し込みの日時では、工事を行えなくなりました。\n\n理由：" + (r.remark || "（備考なし）") + "\n\nお手数ですが、別の日時を選び直してください。ご予約の確認画面で、受付番号（" + r.no + "）とお部屋番号を入力すると、選び直せます。" + sign };
+  if (type === "M05") return { subject: "【猪股電機】ご予約の" + x.kind + "を受け付けました",
+    body: r.name + " 様\n\nご予約の" + x.kind + "を受け付けました。\n\n受付番号：" + r.no + "\nお住まい：" + where + "\n" + (x.kind === "取消" ? "ご予約は取り消されました。" : "あらためて日程を確認して、ご連絡します。\n新しいご希望：" + when) + sign };
+  if (type === "M07") return { subject: "新しい工事日の申し込み（" + r.danchi + " " + r.room + "号室）",
+    body: "新しい申し込みがありました。\n\n受付番号：" + r.no + "\n団地・棟・部屋：" + where + "\nご希望：" + when + "\nお名前：" + r.name + "\n電話：" + r.tel + "\nメール：" + (r.mail || "（なし・要電話）") };
+  return { subject: "", body: "" };
+}
+function logMail(type, r, x) {
+  x = x || {};
+  var t = mailText(type, r, x);
+  var toOffice = (type === "M07" || type === "M09" || x.toOffice);
+  S.mails.unshift({ at: Date.now(), type: type, kind: x.kind || "", to: toOffice ? "事務員（管理者のアドレス）" : r.mail, office: toOffice, subject: t.subject, body: t.body });
+}
+function mailsToday() {
+  var d = new Date().toDateString();
+  return S.mails.filter(function (m) { return new Date(m.at).toDateString() === d; }).length;
+}
+
+/* ---------- サーバー側にあたる処理 ---------- */
+function submitReservation(f) {
+  var d = danchiOf(f.danchiId);
+  if (!d || d.buildings.indexOf(f.bldg) < 0) return { err: "E_INPUT" };
+  if (!d.slots[f.date]) return { err: "E_DATE_NOT_OPEN" };
+  var info = slotInfo(f.danchiId, f.date, f.slot);
+  if (info.kind === "none") return { err: "E_SLOT_NONE" };
+  if (info.kind === "full") return { err: "E_FULL" };
+  if (hasActive(f.danchiId, f.bldg, f.room, null)) return { err: "E_DUPLICATE" };
+  var now = Date.now();
+  var r = { no: genNo(), danchiId: f.danchiId, danchi: d.name, bldg: f.bldg, room: f.room, name: f.name, tel: f.tel, mail: f.mail,
+    date: f.date, slot: f.slot, status: "仮予約", remark: "", createdAt: now, updatedAt: now, pendingMail: null, lastNotice: null, channel: "入居者", memo: "" };
+  S.reservations.push(r);
+  if (r.mail) logMail("M01", r);
+  logMail("M07", r);
+  save();
+  return { ok: true, no: r.no };
+}
+function lookup(no, room) {
+  var now = Date.now();
+  if (S.lockUntil && S.lockUntil <= now) { S.lockUntil = 0; S.lockNotified = false; }
+  if (S.lockUntil > now) return { err: "E_LOCKED" };
+  var r = S.reservations.filter(function (x) { return x.no === no && x.room === room; })[0];
+  if (!r) {
+    var b = String(Math.floor(now / BUCKET_MS));
+    S.fails[b] = (S.fails[b] || 0) + 1;
+    Object.keys(S.fails).forEach(function (k) { if (+k < Math.floor(now / BUCKET_MS) - 2) delete S.fails[k]; });
+    if (S.fails[b] >= FAIL_LIMIT) {
+      S.lockUntil = now + LOCK_MS;
+      if (!S.lockNotified) {
+        S.lockNotified = true;
+        logMail("M09", {}, { toOffice: true, subject: "【猪股電機 管理】変更・取消の画面を一時停止しました", body: "受付番号の入力ミスが10分に" + FAIL_LIMIT + "回に達したため、変更・取消の画面を30分止めました。新規の予約は止まっていません。\n止まっている間の変更・取消は、お電話で受けてください。" });
+      }
+    }
+    save();
+    return { err: "E_NOT_FOUND" };
+  }
+  return { ok: true, r: r };
+}
+function changeReservation(no, room, date, slot) {
+  var r = S.reservations.filter(function (x) { return x.no === no && x.room === room; })[0];
+  if (!r) return { err: "E_NOT_FOUND" };
+  if (["仮予約", "確定", "日程変更依頼"].indexOf(r.status) < 0) return { err: "E_STATE" };
+  var d = danchiOf(r.danchiId);
+  if (!d.slots[date]) return { err: "E_DATE_NOT_OPEN" };
+  if (r.date === date && r.slot === slot) return { err: "E_SAME_SLOT" };
+  var info = slotInfo(r.danchiId, date, slot);
+  if (info.kind === "none") return { err: "E_SLOT_NONE" };
+  if (info.kind === "full") return { err: "E_FULL" };
+  if (hasActive(r.danchiId, r.bldg, r.room, r.no)) return { err: "E_DUPLICATE" };
+  r.date = date; r.slot = slot; r.status = "仮予約"; r.updatedAt = Date.now(); r.pendingMail = null; r.memo = "";
+  if (r.mail) logMail("M05", r, { kind: "変更" });
+  logMail("M05", r, { kind: "変更", toOffice: true });
+  save();
+  return { ok: true, no: r.no };
+}
+function cancelReservation(no, room) {
+  var r = S.reservations.filter(function (x) { return x.no === no && x.room === room; })[0];
+  if (!r) return { err: "E_NOT_FOUND" };
+  if (["仮予約", "確定", "日程変更依頼"].indexOf(r.status) < 0) return { err: "E_STATE" };
+  r.status = "キャンセル"; r.updatedAt = Date.now(); r.pendingMail = null; r.memo = "";
+  if (r.mail) logMail("M05", r, { kind: "取消" });
+  logMail("M05", r, { kind: "取消", toOffice: true });
+  save();
+  return { ok: true };
+}
+/* 事務員が管理表で「状態」を直したとき（仕様書5.9の表） */
+function queueNotice(r, type) {
+  r.pendingMail = (r.lastNotice && r.lastNotice.type === type && r.lastNotice.slotId === slotKey(r)) ? null : type;
+}
+function setStatus(no, to) {
+  var r = findRes(no), from = r.status;
+  if (from === to) return { ok: true };
+  var noticeOf = { "確定": "M02", "却下": "M03", "日程変更依頼": "M04" };
+  var key = from + ">" + to;
+  var reject = function (why) { r.memo = why; save(); return { ok: false, why: why }; };
+  if (key === "仮予約>確定" || key === "仮予約>却下" || key === "仮予約>日程変更依頼") {
+    r.status = to; queueNotice(r, noticeOf[to]);
+  } else if (key === "確定>完了") {
+    r.status = to; r.pendingMail = null;
+  } else if (to === "キャンセル" && ["仮予約", "確定", "日程変更依頼"].indexOf(from) >= 0) {
+    r.status = to; r.pendingMail = null;
+  } else if (to === "仮予約" && noticeOf[from]) {
+    if (r.pendingMail !== noticeOf[from]) return reject("「" + from + "」のメールを送ったあとは、仮予約に戻せません");
+    if (from !== "確定") {
+      if (slotInfo(r.danchiId, r.date, r.slot).left < 1) return reject("空きがないため、仮予約に戻せません");
+      if (hasActive(r.danchiId, r.bldg, r.room, r.no)) return reject("同じ部屋に有効な予約があるため、仮予約に戻せません");
+    }
+    r.status = "仮予約"; r.pendingMail = null;
+  } else if (key === "完了>確定") {
+    r.status = to; r.pendingMail = null;
+  } else {
+    var why = "この変更はできません";
+    if (from === "キャンセル") why = "取り消した予約は戻せません。改めて予約してください";
+    else if (from === "完了") why = "完了にした予約は、「確定」にだけ戻せます";
+    else if (from === "却下") why = "却下した予約は、メールを送る前なら「仮予約」にだけ戻せます";
+    else if (from === "日程変更依頼") why = "日程変更依頼からは、入居者が選び直すのを待つか、「キャンセル」にしてください";
+    else if (from === "仮予約" && to === "完了") why = "確定してから、完了にしてください";
+    else if (from === "確定") why = "確定から「却下」「日程変更依頼」にはできません。取り消すときは「キャンセル」にしてください";
+    return reject(why);
+  }
+  r.updatedAt = Date.now(); r.memo = ""; save();
+  return { ok: true };
+}
+function sendMails() {
+  var sent = 0, holdRemark = 0, holdLimit = 0, phone = 0;
+  S.reservations.forEach(function (r) {
+    var t = r.pendingMail;
+    if (!t) return;
+    if ((t === "M03" || t === "M04") && !String(r.remark || "").trim()) { holdRemark++; return; }
+    if (!r.mail) { phone++; r.pendingMail = null; r.lastNotice = { type: t, slotId: slotKey(r) }; return; }
+    if (mailsToday() >= MAIL_LIMIT) { holdLimit++; return; }
+    logMail(t, r);
+    r.pendingMail = null; r.lastNotice = { type: t, slotId: slotKey(r) };
+    sent++;
+  });
+  S.sendResult = fmtTs(Date.now()).slice(6) + " " + sent + "通送信、失敗0、上限のため保留" + holdLimit + "、備考が空のため保留" + holdRemark + "、メールなしのため電話連絡" + phone + "件";
+  save();
+}
+
+/* ---------- 画面の状態 ---------- */
+var UI;
+function freshForm() { var d = DANCHI[0]; return { danchiId: d.id, bldg: d.buildings[0], room: "", date: "", slot: "", name: "", tel: "", mail: "" }; }
+function resetUI(tab) {
+  UI = { tab: tab || "resident", screen: "s01", mode: "new", changeNo: null, form: freshForm(), lookup: { no: "", room: "" },
+    errors: {}, notice: null, cur: null, doneNo: null, doneKind: "new", modal: null, clerkDanchi: "all", flash: "" };
+}
+resetUI();
+
+function go(screen) { UI.screen = screen; UI.errors = {}; UI.notice = null; render(); window.scrollTo(0, 0); }
+function errNotice(code) {
+  var f = UI.form;
+  var map = {
+    E_FULL: { text: "満席です。ほかの日を入力してください", btn: ["日時を入れなおす", "go-s02"] },
+    E_DATE_NOT_OPEN: { text: "この日は受付できません。受付できる日は" + openDatesText(f.danchiId) + "です", btn: ["日時を入れなおす", "go-s02"] },
+    E_SLOT_NONE: { text: "その時間帯は受付していません。ほかの時間帯か日を選んでください", btn: ["日時を入れなおす", "go-s02"] },
+    E_DUPLICATE: { text: "この部屋はすでに予約済みです。変更は受付番号からお願いします", btn: ["受付番号で確認する", "go-s06a"] },
+    E_SAME_SLOT: { text: "いまのご予約と同じ日時です。ほかの日時を選んでください", btn: ["日時を入れなおす", "go-s02"] },
+    E_STATE: { text: "このご予約は、いまの状態では変更できません。お電話でお問い合わせください", phone: true },
+    E_NOT_FOUND: { text: "受付番号またはお部屋番号が違います" },
+    E_LOCKED: { text: "しばらくしてからもう一度お試しください。お急ぎの場合はお電話ください", phone: true },
+    E_INPUT: { text: "入力内容を確認してください", btn: ["お住まいにもどる", "go-s01"] }
+  };
+  return map[code] || { text: "お電話でお問い合わせください", phone: true };
+}
+
+/* ---------- 画面の組み立て ---------- */
+function frame(title, inner, ftHtml) {
+  return '<div class="phone"><div class="hd"><div class="s">猪股電機</div><div class="t">' + esc(title) + '</div></div>' + inner +
+    '<div class="ft">' + (ftHtml || '<div class="muted">お問い合わせ　' + PHONE + '（平日9時〜17時）</div>') + '</div></div>';
+}
+function noticeHtml() {
+  var n = UI.notice;
+  if (!n) return "";
+  return '<div class="warn top" role="alert"><div>' + esc(n.text) + '</div>' + (n.phone ? '<div class="big">' + PHONE + '</div>' : "") +
+    (n.btn ? '<button type="button" data-act="' + n.btn[1] + '">' + esc(n.btn[0]) + '</button>' : "") + '</div>';
+}
+function errLine(k) { return UI.errors[k] ? '<div class="err" id="err-' + k + '">' + esc(UI.errors[k]) + '</div>' : ""; }
+function inv(k) { return UI.errors[k] ? " invalid" : ""; }
+function opts(list, cur) { return list.map(function (v) { return '<option value="' + esc(v[0]) + '"' + (v[0] === cur ? " selected" : "") + ">" + esc(v[1]) + "</option>"; }).join(""); }
+function currentLine() {
+  var r = findRes(UI.changeNo);
+  return r ? "いまのご予約：" + fmtDate(r.date) + " " + SLOT_LABEL[r.slot] : "";
+}
+function s01() {
+  var f = UI.form, d = danchiOf(f.danchiId);
+  return frame("工事日のご予約",
+    '<div class="body"><div><div class="step">ステップ 1 / 4</div><h1>お住まいを入力してください</h1></div>' + noticeHtml() +
+    '<div class="fld"><label for="f-danchi">団地名</label><select id="f-danchi" class="inp" data-bind="danchiId">' +
+    opts(DANCHI.map(function (x) { return [x.id, x.name]; }), f.danchiId) + '</select></div>' +
+    '<div class="fld"><label for="f-bldg">棟</label><select id="f-bldg" class="inp" data-bind="bldg">' +
+    opts(d.buildings.map(function (b) { return [b, b]; }), f.bldg) + '</select></div>' +
+    '<div class="fld"><label for="f-room">お部屋番号</label><input id="f-room" class="inp' + inv("room") + '" type="text" inputmode="numeric" autocomplete="off" placeholder="例）203" data-bind="room" value="' + esc(f.room) + '">' +
+    '<div class="hint">玄関ドアや郵便受けに書かれている番号です。半角の数字で入力してください。</div>' + errLine("room") + '</div>' +
+    '<button type="button" class="btn" data-act="s01-next">つぎへ進む</button></div>',
+    '<button type="button" class="link" data-act="go-s06a">ご予約の変更・取り消しはこちら</button><div class="muted">お電話でも承ります　' + PHONE + '</div>');
+}
+function slotBtn(slot, info) {
+  var dis = !info || info.kind === "full" || info.kind === "none";
+  var on = !dis && UI.form.slot === slot;
+  var sub = !info ? "—" : info.kind === "full" ? "満席" : info.kind === "none" ? "受付なし" : info.kind === "few" ? "のこり" + info.left + "件" : "空きあり";
+  var cls = "slot" + (on ? " on" : "") + (dis ? " off" : "") + (info && info.kind === "few" ? " few" : "");
+  return '<button type="button" class="' + cls + '" data-act="pick-slot" data-slot="' + slot + '" aria-pressed="' + on + '"' + (dis ? " disabled" : "") + '><span class="sl">' + SLOT_LABEL[slot] + '</span><span class="ss">' + sub + '</span></button>';
+}
+function slotAreaHtml() {
+  var f = UI.form, d = danchiOf(f.danchiId), msg = "", infos = null;
+  if (!f.date || !parseDate(f.date)) msg = '<div class="hint">日付を入力すると、空き状況が出ます。</div>';
+  else if (!d.slots[f.date]) msg = '<div class="warn" role="alert">この日は受付できません。受付できる日は' + esc(openDatesText(d.id)) + 'です。</div>';
+  else infos = { am: slotInfo(d.id, f.date, "am"), pm: slotInfo(d.id, f.date, "pm") };
+  if (infos && f.slot && (infos[f.slot].kind === "full" || infos[f.slot].kind === "none")) f.slot = "";
+  if (!infos) f.slot = "";
+  return '<div class="lbl">時間帯をえらんでください</div><div class="slots">' + slotBtn("am", infos && infos.am) + slotBtn("pm", infos && infos.pm) + '</div>' + msg + errLine("slot");
+}
+function s02() {
+  var f = UI.form, d = danchiOf(f.danchiId), change = UI.mode === "change";
+  var head = change
+    ? '<div class="step">ご予約の変更</div><h1>新しい日時を入力してください</h1><div class="hint">' + esc(currentLine()) + '</div>'
+    : '<div class="step">ステップ 2 / 4　' + esc(d.name + " " + f.bldg + " " + f.room + "号室") + '</div><h1>ご希望の日時を入力してください</h1>';
+  return frame(change ? "ご予約の変更" : "工事日のご予約",
+    '<div class="body"><button type="button" class="link back" data-act="' + (change ? "go-s06" : "go-s01") + '">‹ ' + (change ? "ご予約にもどる" : "お住まいにもどる") + '</button><div>' + head + '</div>' + noticeHtml() +
+    '<div class="fld"><label for="f-date">ご希望の日</label><input id="f-date" class="inp' + inv("date") + '" type="date" data-bind="date" value="' + esc(f.date) + '">' +
+    '<div class="note">受付できる日　' + esc(openDatesText(d.id) || "いまは受付できる日がありません。お電話ください") + '</div>' + errLine("date") + '</div>' +
+    '<div class="fld" id="slotArea">' + slotAreaHtml() + '</div>' +
+    '<button type="button" class="btn" data-act="s02-next">つぎへ進む</button></div>',
+    '<div class="muted">午前は' + SLOT_TIME.am + '、午後は' + SLOT_TIME.pm + 'にお伺いします（時刻は仮）。満席の時間帯は、ほかの日を入力してください。</div>');
+}
+function s03() {
+  var f = UI.form;
+  return frame("工事日のご予約",
+    '<div class="body"><button type="button" class="link back" data-act="go-s02">‹ 日時を入れなおす</button><div><div class="step">ステップ 3 / 4</div><h1>ご連絡先を入力してください</h1></div>' +
+    '<div class="fld"><label for="f-name">お名前</label><input id="f-name" class="inp soft' + inv("name") + '" type="text" autocomplete="off" data-bind="name" value="' + esc(f.name) + '">' + errLine("name") + '</div>' +
+    '<div class="fld"><label for="f-tel">お電話番号</label><input id="f-tel" class="inp soft' + inv("tel") + '" type="tel" inputmode="tel" autocomplete="off" placeholder="例）090-1234-5678" data-bind="tel" value="' + esc(f.tel) + '">' + errLine("tel") + '</div>' +
+    '<div class="fld"><label for="f-mail">メールアドレス</label><input id="f-mail" class="inp soft' + inv("mail") + '" type="email" inputmode="email" autocomplete="off" data-bind="mail" value="' + esc(f.mail) + '">' +
+    '<div class="hint">日程が決まりましたら、このアドレスにご連絡します。<br>メールをお使いでない方は、空欄のままで結構です。お電話でご連絡します。</div>' + errLine("mail") + '</div>' +
+    '<div class="hint">ご入力いただいた個人情報は、工事日程のご連絡にのみ使います。</div>' +
+    '<button type="button" class="btn" data-act="s03-next">入力内容を確認する</button></div>');
+}
+function crow(label, val, act) {
+  return '<div class="crow"><div class="cl">' + label + '</div><div class="cv">' + val + '</div>' + (act ? '<button type="button" class="fix" data-act="' + act + '">直す</button>' : "") + '</div>';
+}
+function s04() {
+  var f = UI.form, d = danchiOf(f.danchiId), change = UI.mode === "change";
+  var when = esc(fmtDate(f.date));
+  var rows = change
+    ? crow("お住まい", esc(d.name + " " + f.bldg + " " + f.room + "号室")) + '<div class="sep2"></div>' + crow("新しい日", when, "go-s02") + '<div class="sep1"></div>' + crow("時間帯", '<span style="color:var(--green)">' + SLOT_LABEL[f.slot] + '</span>') + '<div class="sep2"></div>' + crow("お名前", esc(f.name))
+    : crow("団地名", esc(d.name), "go-s01") + '<div class="sep1"></div>' + crow("棟", esc(f.bldg)) + '<div class="sep1"></div>' + crow("お部屋番号", esc(f.room) + "号室") + '<div class="sep2"></div>' +
+      crow("ご希望の日", when, "go-s02") + '<div class="sep1"></div>' + crow("時間帯", '<span style="color:var(--green)">' + SLOT_LABEL[f.slot] + '</span>') + '<div class="sep2"></div>' +
+      crow("お名前", esc(f.name), "go-s03") + '<div class="sep1"></div>' + crow("お電話番号", esc(f.tel)) + '<div class="sep1"></div>' + crow("メール", f.mail ? '<span style="font-size:16px">' + esc(f.mail) + '</span>' : '<span style="font-size:15px;color:var(--muted)">（なし）お電話でご連絡します</span>');
+  return frame(change ? "ご予約の変更" : "工事日のご予約",
+    '<div class="body"><div>' + (change ? '<div class="step">ご予約の変更</div>' : '<div class="step">ステップ 4 / 4</div>') + '<h1>' + (change ? "変更内容をご確認ください" : "入力内容をご確認ください") + '</h1></div>' + noticeHtml() +
+    '<div class="confirm">' + rows + '</div>' +
+    '<div class="warn">' + (change ? "日時を変更すると、あらためて猪股電機で日程を確認したうえで、ご連絡します。" : "仮のお申し込みです。日程が決まりましたら、" + (f.mail ? "メール" : "お電話") + "でご連絡します。") + '</div>' +
+    '<button type="button" class="btn" data-act="s04-submit">' + (change ? "この内容で変更する" : "この内容で申し込む") + '</button></div>');
+}
+function s05() {
+  var r = findRes(UI.doneNo), change = UI.doneKind === "change";
+  var mails = S.mails.filter(function (m) { return m.type === (change ? "M05" : "M01") && !m.office && m.body.indexOf(r.no) >= 0; });
+  var sample = mails[0] ? '<details class="mailbox"><summary>この申し込みで届くメールの見本</summary><pre class="mailtext">' + esc(mails[0].subject + "\n\n" + mails[0].body) + '</pre></details>' : "";
+  return frame(change ? "ご予約の変更" : "工事日のご予約",
+    '<div class="body"><svg width="52" height="52" viewBox="0 0 52 52" role="img" aria-label="受付完了"><circle cx="26" cy="26" r="24" fill="none" stroke="#0F6E64" stroke-width="3"></circle><path d="M15 27 L23 35 L37 19" fill="none" stroke="#0F6E64" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"></path></svg>' +
+    '<h1>' + (change ? "日時の変更を受け付けました" : "お申し込みを受け付けました") + '</h1>' +
+    '<div class="card strong"><div class="hint" style="color:#43635E;font-weight:500">受付番号</div><div class="no" id="receipt">' + esc(r.no) + '</div>' +
+    '<div class="hint">ご予約の変更・取り消しのとき、お部屋番号といっしょに入力します。' + (r.mail ? "メールでもお送りします。" : "メモをとっておいてください。") + '</div></div>' +
+    '<div class="card"><div class="muted">' + (change ? "変更後の内容" : "お申し込みの内容") + '</div><div style="font-size:17px;font-weight:700;line-height:1.5">' + esc(r.danchi + " " + r.bldg + " " + r.room + "号室") + '<br>' + esc(fmtDate(r.date) + " " + SLOT_LABEL[r.slot]) + '</div></div>' +
+    '<div class="warn">' + (change ? "あらためて日程を確認して、ご連絡します。" : "日程が決まりましたら、" + (r.mail ? "メールで" : "お電話で") + "ご連絡します。") + '</div>' + sample +
+    '<button type="button" class="btn sec" data-act="open-manage-now">ご予約を確認する</button></div>');
+}
+function s06a() {
+  var L = UI.lookup;
+  return frame("ご予約の確認・変更",
+    '<div class="body"><button type="button" class="link back" data-act="go-s01">‹ はじめにもどる</button><h1>ご予約の確認・変更</h1><div class="hint">受付番号（6桁）と、お部屋番号を入力してください。受付番号は、受付完了の画面とメールにあります。</div>' + noticeHtml() +
+    '<div class="fld"><label for="l-no">受付番号</label><input id="l-no" class="inp' + inv("no") + '" type="text" inputmode="numeric" maxlength="12" autocomplete="off" data-scope="lookup" data-bind="no" value="' + esc(L.no) + '">' + errLine("no") + '</div>' +
+    '<div class="fld"><label for="l-room">お部屋番号</label><input id="l-room" class="inp' + inv("room") + '" type="text" inputmode="numeric" autocomplete="off" data-scope="lookup" data-bind="room" value="' + esc(L.room) + '">' + errLine("room") + '</div>' +
+    '<button type="button" class="btn" data-act="s06a-next">確認する</button></div>',
+    '<div class="muted">受付番号がわからないときは、お電話ください。<br>' + PHONE + '（平日 9時〜17時）</div>');
+}
+function s06() {
+  var r = findRes(UI.cur), d = danchiOf(r.danchiId);
+  var T = {
+    "仮予約": { h: "確認中です（日程はまだ決まっていません）", pill: "amber", when: "ご希望：" + fmtDate(r.date) + " " + SLOT_LABEL[r.slot], chg: "日時を変更する", cancel: true, memo: "日程が決まりましたら、ご連絡します。" },
+    "確定": { h: "日程が決まりました", pill: "", when: fmtDate(r.date) + " " + SLOT_LABEL[r.slot], sub: SLOT_LABEL[r.slot] + "は" + SLOT_TIME[r.slot] + "のあいだにお伺いします。", chg: "日時を変更する", cancel: true, memo: "日時を変更すると、あらためて猪股電機で日程を確認したうえで、ご連絡します。" },
+    "日程変更依頼": { h: "日程の選び直しをお願いします", pill: "amber", when: "前回のご希望：" + fmtDate(r.date) + " " + SLOT_LABEL[r.slot], chg: "日時を選び直す", cancel: true, memo: "お手数ですが、別の日時を選び直してください。" + (r.remark ? "（理由：" + r.remark + "）" : "") },
+    "却下": { h: "このお申し込みはお受けできませんでした", pill: "grey", memo: "くわしくはお電話ください。", phone: true },
+    "キャンセル": { h: "取り消し済みです", pill: "grey", memo: "あらためて予約するときは、はじめからお申し込みください。", restart: true },
+    "完了": { h: "工事は完了しました", pill: "grey", when: fmtDate(r.date), phone: true }
+  }[r.status];
+  return frame("ご予約の確認・変更",
+    '<div class="body"><div class="note">受付番号とお部屋番号（' + esc(r.room) + '号室）で確認しています<div style="font-size:22px;font-weight:700;letter-spacing:.14em;font-variant-numeric:tabular-nums;color:var(--ink)">' + esc(r.no) + '</div></div>' + noticeHtml() +
+    '<div class="card"><div class="pill ' + T.pill + '">' + esc(T.h) + '</div>' + (T.when ? '<div class="when">' + esc(T.when) + '</div>' : "") +
+    '<div style="font-size:16px;line-height:1.5">' + esc(d.name) + '　' + esc(r.bldg) + '　' + esc(r.room) + '号室<br>' + esc(r.name) + ' さま</div>' + (T.sub ? '<div class="hint">' + esc(T.sub) + '</div>' : "") + '</div>' +
+    (T.chg ? '<button type="button" class="btn" data-act="start-change">' + T.chg + '</button>' : "") +
+    (T.cancel ? '<button type="button" class="btn danger" data-act="ask-cancel">ご予約を取り消す</button>' : "") +
+    (T.restart ? '<button type="button" class="btn sec" data-act="restart">はじめから予約する</button>' : "") +
+    (T.memo ? '<div class="hint">' + esc(T.memo) + '</div>' : "") + (T.phone ? '<div class="warn"><span style="font-size:20px;font-weight:700">' + PHONE + '</span></div>' : "") + '</div>',
+    '<div class="muted">受付番号がわからないときは、お電話ください。<br>' + PHONE + '（平日 9時〜17時）</div>');
+}
+function s06c() {
+  return frame("ご予約の確認・変更",
+    '<div class="body"><h1>ご予約を取り消しました</h1><div class="card strong"><div class="hint" style="color:#43635E">受付番号</div><div class="no">' + esc(UI.doneNo) + '</div></div><div class="hint">あらためて予約するときは、はじめからお申し込みください。</div><button type="button" class="btn" data-act="restart">はじめから予約する</button></div>');
+}
+function residentHtml() {
+  var fn = { s01: s01, s02: s02, s03: s03, s04: s04, s05: s05, s06a: s06a, s06: s06, s06c: s06c }[UI.screen];
+  return fn();
+}
+
+/* ---------- 事務員の管理表 ---------- */
+function clerkHtml() {
+  var R = S.reservations;
+  var cnt = function (st) { return R.filter(function (r) { return r.status === st; }).length; };
+  var phoneN = R.filter(function (r) { return !r.mail && ["仮予約", "確定", "却下", "日程変更依頼"].indexOf(r.status) >= 0; }).length;
+  var pend = R.filter(function (r) { return r.pendingMail; }).length;
+  var sel = UI.clerkDanchi;
+  var dList = DANCHI.filter(function (d) { return sel === "all" || d.id === sel; });
+  var slotRows = "";
+  dList.forEach(function (d) {
+    Object.keys(d.slots).sort().forEach(function (date) {
+      var a = slotInfo(d.id, date, "am"), p = slotInfo(d.id, date, "pm");
+      var left = (a.kind === "none" ? 0 : a.left) + (p.kind === "none" ? 0 : p.left);
+      var capAll = a.cap + p.cap;
+      var cell = function (i) { return i.kind === "none" ? "—" : i.used + " / " + i.cap; };
+      slotRows += "<tr>" + (sel === "all" ? "<td>" + esc(d.name) + "</td>" : "") + "<td>" + esc(fmtDate(date)) + '</td><td class="num">' + cell(a) + '</td><td class="num">' + cell(p) + '</td><td class="num" style="font-weight:700;color:' + (left <= 0 && capAll ? "var(--orange)" : "var(--green)") + '">' + (left <= 0 && capAll ? "満席" : left) + "</td></tr>";
+    });
+  });
+  var list = R.filter(function (r) { return sel === "all" || r.danchiId === sel; }).sort(function (x, y) { return y.createdAt - x.createdAt; });
+  var rows = list.map(function (r) {
+    var cls = r.status === "仮予約" ? "st-pend" : r.status === "日程変更依頼" ? "st-req" : "";
+    var note = r.pendingMail ? ' <span class="tag office">送信待ち ' + r.pendingMail + "</span>" : "";
+    return "<tr><td>" + esc(r.no) + (sel === "all" ? "<br><span class='muted'>" + esc(r.danchi) + "</span>" : "") + "</td><td>" + esc(r.bldg + " " + r.room) + "</td><td>" + esc(r.name) + '<br><span class="muted">' + esc(r.tel) + "</span></td><td>" + esc(fmtShort(r.date) + " " + SLOT_LABEL[r.slot]) + "</td>" +
+      '<td><label for="st-' + r.no + '" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">' + esc(r.name) + "様の状態</label>" +
+      '<select id="st-' + r.no + '" class="sel ' + cls + '" data-status="' + r.no + '">' + STATES.map(function (s) { return "<option" + (s === r.status ? " selected" : "") + ">" + s + "</option>"; }).join("") + "</select>" + note +
+      (r.memo ? '<div class="memo"><span>⚠ ' + esc(r.memo) + '</span><button type="button" data-act="clear-memo" data-no="' + r.no + '" aria-label="メモを消す">×</button></div>' : "") + "</td>" +
+      '<td><label for="rm-' + r.no + '" style="position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)">' + esc(r.name) + "様の備考</label><input id=\"rm-" + r.no + '" class="rem" type="text" data-remark="' + r.no + '" value="' + esc(r.remark) + '" placeholder="却下・変更依頼の理由"></td>' +
+      "<td>" + (r.mail ? '<span class="mail-ok">メール</span>' : '<span class="tel">要電話</span>') + "</td></tr>";
+  }).join("");
+  return '<div class="sheet-hd"><div><div class="s">猪股電機</div><div class="t">工事予約 管理表（Googleスプレッドシートの見本）</div></div><div class="s">' + fmtTs(Date.now()) + ' 時点</div></div>' +
+    '<div class="sheet">' + (UI.flash ? '<div class="flash" role="status">' + esc(UI.flash) + "</div>" : "") +
+    '<div class="tiles"><div class="tile"><div class="k">仮予約（処理待ち）</div><div class="v" style="color:var(--orange)">' + cnt("仮予約") + "<small> 件</small></div></div>" +
+    '<div class="tile"><div class="k">確定ずみ</div><div class="v" style="color:var(--green)">' + cnt("確定") + "<small> 件</small></div></div>" +
+    '<div class="tile"><div class="k">要電話（メールなし）</div><div class="v" style="color:var(--orange)">' + phoneN + "<small> 件</small></div></div>" +
+    '<div class="tile"><div class="k">本日のメール送信数</div><div class="v">' + mailsToday() + "<small> / " + MAIL_LIMIT + " 通</small></div></div>" +
+    '<div class="tile send"><div class="k" style="color:#43635E">送信待ち ' + pend + '件</div><button type="button" data-act="send-mails"' + (pend ? "" : " disabled") + '>メールを送信する</button></div></div>' +
+    (S.sendResult ? '<div class="muted">前回の送信結果：' + esc(S.sendResult) + "</div>" : "") +
+    '<div class="toolbar"><label for="c-danchi">団地</label><select id="c-danchi" class="sel" data-clerk-danchi="1"><option value="all"' + (sel === "all" ? " selected" : "") + ">すべての団地</option>" + DANCHI.map(function (d) { return '<option value="' + d.id + '"' + (sel === d.id ? " selected" : "") + ">" + esc(d.name) + "</option>"; }).join("") + "</select></div>" +
+    '<div class="cols"><div><h2>枠の状況</h2><div class="scroll" style="margin-top:10px"><table><thead><tr>' + (sel === "all" ? "<th>団地</th>" : "") + '<th>日付</th><th class="num">午前</th><th class="num">午後</th><th class="num">空き</th></tr></thead><tbody>' + slotRows + '</tbody></table></div><div class="muted" style="margin-top:8px">予約件数 / 上限件数。この表は予約から自動で計算されます。書きかえる必要はありません。</div></div>' +
+    '<div style="min-width:0"><h2>予約一覧（事務員が「状態」と「備考」だけを直します）</h2><div class="scroll" style="margin-top:10px"><table><thead><tr><th>受付番号</th><th>お部屋</th><th>お名前・電話</th><th>希望日時</th><th>状態</th><th>備考</th><th>連絡</th></tr></thead><tbody>' + (rows || '<tr><td colspan="7">予約はありません</td></tr>') + '</tbody></table></div>' +
+    '<div class="muted" style="margin-top:8px">「状態」を直してから「メールを送信する」を押すと、まとめて送ります（試作では「送ったメール」に記録します）。押すまでメールは届きません。</div></div></div></div>';
+}
+function mailsHtml() {
+  var items = S.mails.map(function (m) {
+    return '<details><summary><span class="tag' + (m.office ? " office" : "") + '">' + esc(m.type + " " + (m.kind || MAIL_KIND[m.type] || "")) + "</span>" + esc(fmtTs(m.at)) + "　宛先：" + esc(m.to) + "　件名：" + esc(m.subject) + '</summary><pre class="mailtext">' + esc(m.body) + "</pre></details>";
+  }).join("");
+  return '<div class="panel"><h2>送ったメール（試作では、実際には送りません）</h2><div class="hint">申し込み・変更・取消のときに自動で送るメールと、「メールを送信する」で送るメールの文面が、ここに並びます。文面は仮です。</div></div>' +
+    '<div class="maillist">' + (items || '<div class="panel">まだメールはありません。入居者の画面で申し込むか、管理表で状態を直して「メールを送信する」を押すと、ここに出ます。</div>') + "</div>";
+}
+function guideHtml() {
+  return '<div class="panel"><h2>この試作について</h2><p style="margin:0">団地の入居者が工事日を予約する画面（入居者の画面）と、事務員が予約を確認して確定する表（管理表）の、動く見本です。実際のシステムの画面の流れと文言を、触って確かめるためのものです。</p>' +
+    '<ul><li>入力した内容と受付番号は、このブラウザの中にだけ残ります。ほかの端末や、作った人には見えません</li><li>実際のメールは送りません。「送ったメール」に文面が出ます</li><li>' + (persist ? "ページを閉じても、内容は残ります（同じブラウザで開いたとき）" : "このブラウザでは、ページを閉じると内容が消えます") + '</li><li>入っていないもの：メールの実際の送信、Excelへの書き出し、事務員の代理登録（電話予約の登録）、管理者パスワード、前日のリマインド、受付の締切と変更期限</li></ul></div>' +
+    '<div class="panel"><h2>試してほしいこと</h2><ol>' +
+    '<li>「入居者の画面」で、団地・棟・部屋番号を入れ、日付を入力して午前か午後を選び、申し込む。受付番号が出る</li>' +
+    '<li>さくら台団地の12月21日（月）午前を選ぶ。満席で選べない。見え方は分かりやすいか</li>' +
+    '<li>受付できない日（12月20日など）を入れる。案内で、次にどうすればいいか分かるか</li>' +
+    '<li>さっき申し込んだ部屋で、もう一度申し込む。二重予約の案内が出る</li>' +
+    '<li>画面の下の「ご予約の変更・取り消しはこちら」から、受付番号とお部屋番号で入り、日時を変更する。取り消しも試す</li>' +
+    '<li>わざと違う受付番号を10回入れる。変更・取消の画面が止まる（下のボタンで解除できます）</li>' +
+    '<li>「事務員の管理表」で、仮予約を「確定」や「却下」にして、「メールを送信する」を押す。却下は、備考が空だと送られない</li>' +
+    '<li>「送ったメール」で、文面を読む</li>' +
+    '<li>確定にした予約を、メールを送る前に「仮予約」へ戻してみる。送ったあとは戻せない。キャンセルした予約も戻せない</li></ol></div>' +
+    '<div class="panel"><h2>見てほしいところ</h2><ul><li>文字の大きさや言葉は、年配の方にも分かるか</li><li>日付を自分で入力する形は、迷わないか。スマホで日付が入れにくくないか</li><li>受付番号は6桁で、控えやすいか</li><li>管理表で、事務員が迷いそうなところはないか</li><li>足りない項目や、いらない項目はないか</li></ul></div>' +
+    '<div class="panel"><h2>気づいたことのメモ</h2><label for="notes" class="hint">思ったことを書いて、「コピーする」で、作った人に送ってください。</label><textarea id="notes" data-notes="1" placeholder="例）S02で、午前と午後の違いが分かりにくかった">' + esc(S.notes) + '</textarea><div class="toolbar"><button type="button" class="sm" data-act="copy-notes">コピーする</button><span class="muted" id="copy-msg"></span></div></div>' +
+    '<div class="panel"><h2>試作用の操作</h2><div class="toolbar"><button type="button" class="sm" data-act="unlock">変更・取消の停止を解除する</button><button type="button" class="sm red" data-act="ask-reset">データをはじめに戻す</button></div></div>';
+}
+var TABS = [["resident", "入居者の画面（スマホ）"], ["clerk", "事務員の管理表"], ["mails", "送ったメール"], ["guide", "確認のしかた"]];
+function modalHtml() {
+  var m = UI.modal;
+  if (!m) return "";
+  return '<div class="overlay" data-act="modal-no"><div class="dialog" role="dialog" aria-modal="true" aria-labelledby="mt"><div id="mt" style="font-size:18px;font-weight:700;line-height:1.5">' + esc(m.text) + '</div><div class="row"><button type="button" class="ok" data-act="modal-yes">' + esc(m.yes) + '</button><button type="button" class="no2" data-act="modal-no">' + esc(m.no) + "</button></div></div></div>";
+}
+function render() {
+  var body = UI.tab === "resident" ? residentHtml() : UI.tab === "clerk" ? clerkHtml() : UI.tab === "mails" ? mailsHtml() : guideHtml();
+  document.getElementById("app").innerHTML = '<div class="tabs" role="tablist">' + TABS.map(function (t) {
+    return '<button type="button" role="tab" class="tab" aria-selected="' + (UI.tab === t[0]) + '" data-act="tab" data-tab="' + t[0] + '">' + t[1] + "</button>";
+  }).join("") + "</div>" + body + modalHtml();
+  var bad = document.querySelector(".invalid");
+  if (bad) bad.focus();
+}
+function renderSlotArea() { var a = document.getElementById("slotArea"); if (a) a.innerHTML = slotAreaHtml(); }
+
+/* ---------- 入力の検証（画面側） ---------- */
+function normRoom(v) { return toHalf(v).replace(/[\s号室]/g, ""); }
+function checkRoom(v, key) {
+  var r = normRoom(v);
+  if (!r) { UI.errors[key] = "お部屋番号を入力してください"; return null; }
+  if (!/^\d{1,5}$/.test(r)) { UI.errors[key] = "お部屋番号は、半角の数字で入力してください"; return null; }
+  return r;
+}
+function actions(act, t) {
+  var f = UI.form, d = danchiOf(f.danchiId), res, r;
+  switch (act) {
+    case "tab": UI.tab = t.dataset.tab; UI.modal = null; render(); window.scrollTo(0, 0); break;
+    case "go-s01": go("s01"); break;
+    case "go-s02": go("s02"); break;
+    case "go-s03": go("s03"); break;
+    case "go-s06a": UI.mode = "new"; UI.changeNo = null; UI.lookup = { no: "", room: "" }; go("s06a"); break;
+    case "go-s06": go("s06"); break;
+    case "restart": resetUI("resident"); render(); window.scrollTo(0, 0); break;
+    case "s01-next":
+      UI.errors = {}; UI.notice = null;
+      var room = checkRoom(f.room, "room");
+      if (room) { f.room = room; go("s02"); } else render();
+      break;
+    case "pick-slot": f.slot = t.dataset.slot; UI.errors = {}; renderSlotArea(); break;
+    case "s02-next":
+      UI.errors = {}; UI.notice = null;
+      if (!f.date || !parseDate(f.date)) UI.errors.date = "ご希望の日を入力してください";
+      else if (!d.slots[f.date]) { UI.notice = errNotice("E_DATE_NOT_OPEN"); UI.notice.btn = null; }
+      else if (!f.slot) UI.errors.slot = "午前か午後を選んでください";
+      else if (UI.mode === "change") {
+        r = findRes(UI.changeNo);
+        if (r && r.date === f.date && r.slot === f.slot) { UI.notice = errNotice("E_SAME_SLOT"); UI.notice.btn = null; }
+      }
+      if (Object.keys(UI.errors).length || UI.notice) { render(); break; }
+      go(UI.mode === "change" ? "s04" : "s03");
+      break;
+    case "s03-next":
+      UI.errors = {}; UI.notice = null;
+      f.name = String(f.name).trim(); f.tel = toHalf(f.tel).replace(/\s/g, ""); f.mail = toHalf(f.mail).trim();
+      if (!f.name) UI.errors.name = "お名前を入力してください";
+      if (!f.tel) UI.errors.tel = "お電話番号を入力してください";
+      else if (!/^[0-9-]+$/.test(f.tel) || f.tel.replace(/-/g, "").length < 10 || f.tel.replace(/-/g, "").length > 11) UI.errors.tel = "お電話番号は、数字とハイフンで入力してください（例 090-1234-5678）";
+      if (f.mail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(f.mail)) UI.errors.mail = "メールアドレスの形を確認してください";
+      if (Object.keys(UI.errors).length) render(); else go("s04");
+      break;
+    case "s04-submit":
+      if (UI.mode === "change") {
+        r = findRes(UI.changeNo);
+        res = r ? changeReservation(r.no, r.room, f.date, f.slot) : { err: "E_NOT_FOUND" };
+        if (res.ok) { UI.doneNo = res.no; UI.doneKind = "change"; go("s05"); break; }
+      } else {
+        res = submitReservation(f);
+        if (res.ok) { UI.doneNo = res.no; UI.doneKind = "new"; go("s05"); break; }
+      }
+      UI.notice = errNotice(res.err);
+      if (UI.mode === "change" && UI.notice.btn && UI.notice.btn[1] === "go-s06a") UI.notice.btn = null;
+      render(); window.scrollTo(0, 0);
+      break;
+    case "open-manage-now":
+      UI.lookup = { no: UI.doneNo, room: findRes(UI.doneNo).room };
+      actions("s06a-next");
+      break;
+    case "s06a-next":
+      UI.errors = {}; UI.notice = null;
+      var no = toHalf(UI.lookup.no).replace(/\s/g, ""), rm = normRoom(UI.lookup.room);
+      if (!/^\d{6}$/.test(no)) UI.errors.no = "受付番号は6桁の数字です";
+      if (!rm) UI.errors.room = "お部屋番号を入力してください";
+      else if (!/^\d{1,5}$/.test(rm)) UI.errors.room = "お部屋番号は、半角の数字で入力してください";
+      if (Object.keys(UI.errors).length) { UI.screen = "s06a"; render(); break; }
+      res = lookup(no, rm);
+      if (res.ok) { UI.cur = res.r.no; UI.screen = "s06"; UI.notice = null; render(); window.scrollTo(0, 0); }
+      else { UI.screen = "s06a"; UI.notice = errNotice(res.err); render(); }
+      break;
+    case "start-change":
+      r = findRes(UI.cur);
+      UI.mode = "change"; UI.changeNo = r.no;
+      UI.form = { danchiId: r.danchiId, bldg: r.bldg, room: r.room, date: "", slot: "", name: r.name, tel: r.tel, mail: r.mail };
+      go("s02");
+      break;
+    case "ask-cancel": UI.modal = { kind: "cancel", text: "ご予約を取り消します。よろしいですか。", yes: "取り消す", no: "やめる" }; render(); break;
+    case "ask-reset": UI.modal = { kind: "reset", text: "入力したデータを消して、はじめの状態に戻します。よろしいですか。", yes: "はじめに戻す", no: "やめる" }; render(); break;
+    case "modal-no": UI.modal = null; render(); break;
+    case "modal-yes":
+      var kind = UI.modal.kind; UI.modal = null;
+      if (kind === "cancel") {
+        r = findRes(UI.cur); res = cancelReservation(r.no, r.room);
+        if (res.ok) { UI.doneNo = r.no; go("s06c"); } else { UI.notice = errNotice(res.err); render(); }
+      } else if (kind === "reset") { S = seed(); save(); resetUI("guide"); render(); }
+      break;
+    case "send-mails": sendMails(); UI.flash = "メールの送信を試しました。結果は下の「前回の送信結果」と、「送ったメール」にあります。"; render(); break;
+    case "clear-memo": findRes(t.dataset.no).memo = ""; save(); render(); break;
+    case "unlock": S.lockUntil = 0; S.lockNotified = false; S.fails = {}; save(); UI.flash = ""; render(); break;
+    case "copy-notes":
+      var ta = document.getElementById("notes"), msg = document.getElementById("copy-msg");
+      try { navigator.clipboard.writeText(ta.value).then(function () { msg.textContent = "コピーしました"; }, function () { ta.select(); msg.textContent = "コピーできませんでした。文字を選んで、コピーしてください"; }); }
+      catch (e) { ta.select(); msg.textContent = "コピーできませんでした。文字を選んで、コピーしてください"; }
+      break;
+  }
+}
+document.addEventListener("click", function (e) {
+  var t = e.target.closest("[data-act]");
+  if (!t) return;
+  e.preventDefault();
+  if (t.dataset.act === "modal-no" && t.classList.contains("overlay") && e.target !== t) return;
+  actions(t.dataset.act, t);
+});
+function onBind(t, committed) {
+  var scope = t.dataset.scope === "lookup" ? UI.lookup : UI.form, k = t.dataset.bind;
+  scope[k] = t.value;
+  if (k === "danchiId" && committed) { UI.form.bldg = danchiOf(t.value).buildings[0]; UI.form.date = ""; UI.form.slot = ""; render(); }
+  if (k === "date") renderSlotArea();
+}
+document.addEventListener("input", function (e) {
+  var t = e.target;
+  if (t.dataset.bind) onBind(t, false);
+  if (t.dataset.notes) { S.notes = t.value; save(); }
+});
+document.addEventListener("change", function (e) {
+  var t = e.target;
+  if (t.dataset.bind) onBind(t, true);
+  if (t.dataset.status) {
+    var res = setStatus(t.dataset.status, t.value), r = findRes(t.dataset.status);
+    UI.flash = res.ok ? "" : "「" + r.name + "」さんの状態は、変更できませんでした。" + res.why;
+    render();
+  }
+  if (t.dataset.remark) { findRes(t.dataset.remark).remark = t.value; save(); }
+  if (t.dataset.clerkDanchi) { UI.clerkDanchi = t.value; render(); }
+});
+document.addEventListener("keydown", function (e) { if (e.key === "Escape" && UI.modal) { UI.modal = null; render(); } });
+window.__proto = { S: function () { return S; }, UI: function () { return UI; }, act: actions, setStatus: setStatus, sendMails: sendMails, lookup: lookup, render: render };
+render();
+</script>
+</body>
+</html>
