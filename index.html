@@ -133,6 +133,7 @@ textarea{width:100%;min-height:120px;padding:10px 12px;font-size:15px;border:2px
 "use strict";
 var PHONE = "0120-000-000";
 var STORE_KEY = "inomata-proto-v1";
+var STORE_VER = 4;
 var CONSUMING = ["仮予約", "確定", "完了"];
 var STATES = ["仮予約", "確定", "却下", "日程変更依頼", "完了", "キャンセル"];
 var SLOT_LABEL = { am: "午前", pm: "午後" };
@@ -214,7 +215,7 @@ function mk(i, o) {
   return base;
 }
 function seedRejected() {
-  return mk(8, { no: "384725", danchiId: "sakura", danchi: "さくら台団地", bldg: "2棟", room: "215", name: "中村 美紀", tel: "090-3030-4040", mail: "nakamura@example.com", date: "2026-12-23", slot: "am", status: "却下", updatedAt: Date.now() - 7 * DAY_MS, remark: "ご希望の日は、工事車両が入れません。", lastNotice: { type: "M03", slotId: "sakura2026-12-23am" } });
+  return mk(8, { no: "384725", danchiId: "sakura", danchi: "さくら台団地", bldg: "2棟", room: "215", name: "中村 美紀", tel: "090-3030-4040", mail: "nakamura@example.com", date: "2026-12-23", slot: "am", status: "却下", updatedAt: Date.now() - 7 * DAY_MS, remark: "ご希望の日は、工事車両が入れません。" });
 }
 function seed() {
   var sk = function (date, slot) { return "sakura" + date + slot; };
@@ -223,12 +224,12 @@ function seed() {
     mk(2, { no: "307164", danchiId: "sakura", danchi: "さくら台団地", bldg: "2棟", room: "418", name: "佐藤 花子", tel: "080-2222-3333", mail: "sato@example.com", date: "2026-12-22", slot: "am", status: "仮予約", note: "立ち会うのはご家族です。", alts: [{ date: "2026-12-23", slot: "am" }, { date: "2026-12-24", slot: "pm" }] }),
     mk(3, { no: "951028", danchiId: "sakura", danchi: "さくら台団地", bldg: "1棟", room: "105", name: "鈴木 一郎", tel: "03-1111-2222", mail: "", date: "2026-12-23", slot: "pm", status: "仮予約", note: "ペットの犬がいます。", alts: [{ date: "2026-12-24", slot: "am" }] }),
     mk(4, { no: "616433", danchiId: "sakura", danchi: "さくら台団地", bldg: "3棟", room: "302", name: "高橋 幸子", tel: "090-4444-5555", mail: "takahashi@example.com", date: "2026-12-24", slot: "am", status: "確定", lastNotice: { type: "M02", slotId: sk("2026-12-24", "am") } }),
-    mk(5, { no: "270859", danchiId: "sakura", danchi: "さくら台団地", bldg: "3棟", room: "511", name: "渡辺 健", tel: "090-6666-7777", mail: "watanabe@example.com", date: "2026-12-21", slot: "pm", status: "日程変更依頼", updatedAt: Date.now() - 6 * DAY_MS, remark: "工事車両の都合で、この日は難しくなりました。", lastNotice: { type: "M04", slotId: sk("2026-12-21", "pm") } }),
+    mk(5, { no: "270859", danchiId: "sakura", danchi: "さくら台団地", bldg: "3棟", room: "511", name: "渡辺 健", tel: "090-6666-7777", mail: "watanabe@example.com", date: "2026-12-21", slot: "pm", status: "日程変更依頼", updatedAt: Date.now() - 6 * DAY_MS, remark: "工事車両の都合で、この日は難しくなりました。" }),
     mk(6, { no: "135790", danchiId: "sakura", danchi: "さくら台団地", bldg: "2棟", room: "101", name: "田中 一郎", tel: "090-8888-9999", mail: "tanaka@example.com", date: "2026-12-21", slot: "am", status: "確定", lastNotice: { type: "M02", slotId: sk("2026-12-21", "am") } }),
     mk(7, { no: "246801", danchiId: "sakura", danchi: "さくら台団地", bldg: "4棟", room: "408", name: "伊藤 美咲", tel: "080-1010-2020", mail: "ito@example.com", date: "2026-12-21", slot: "am", status: "仮予約", alts: [{ date: "2026-12-22", slot: "pm" }] }),
     seedRejected()
   ];
-  return { v: 4, reservations: L, mails: [], fails: {}, lockUntil: 0, lockNotified: false, sendResult: "", notes: "" };
+  return { v: STORE_VER, reservations: L, mails: [], fails: {}, lockUntil: 0, lockNotified: false, sendResult: "", notes: "" };
 }
 function migrate(o) {
   if (o.v === 1) {
@@ -252,7 +253,7 @@ function migrate(o) {
   return o;
 }
 function load() {
-  try { var t = localStorage.getItem(STORE_KEY); if (t) { var o = JSON.parse(t); if (o && (o.v === 1 || o.v === 2 || o.v === 3 || o.v === 4)) return migrate(o); } } catch (e) {}
+  try { var t = localStorage.getItem(STORE_KEY); if (t) { var o = JSON.parse(t); if (o && (o.v >= 1 && o.v <= STORE_VER)) return migrate(o); } } catch (e) {}
   return null;
 }
 function save() { try { localStorage.setItem(STORE_KEY, JSON.stringify(S)); } catch (e) {} }
@@ -410,20 +411,19 @@ function cancelReservation(no, room) {
   save();
   return { ok: true };
 }
+var PLAIN_MOVES = ["仮予約>却下", "仮予約>日程変更依頼", "確定>日程変更依頼", "確定>完了", "完了>確定"];
 var PEND_LABEL = { M01: "受付のお知らせ", M02: "確定のお知らせ", M05: "変更・取消のお知らせ" };
-/* 送信待ちの一覧。送る前に、どのお部屋へ、どのメールを、どの宛先へ送るかを見せる（仕様書6.3「送信待ち」シート） */
 /* 電話で連絡する予約: メールがない、または日程が選べず却下・日程変更依頼にした（仕様書5.5） */
-function needPhone(r) { return !r.mail || r.status === "却下" || r.status === "日程変更依頼"; }
-function pendNote(r) {
-  return r.mail ? "" : "メールは送られません。電話で連絡してください";
-}
+var PHONE_STATUS = ["却下", "日程変更依頼"];
+function needPhone(r) { return !r.mail || PHONE_STATUS.indexOf(r.status) >= 0; }
+/* 送信待ちの一覧。送る前に、どのお部屋へ、どのメールを、どの宛先へ送るかを見せる（仕様書6.3「送信待ち」シート） */
 function pendList() { return S.reservations.filter(function (r) { return r.pendingMail; }).sort(function (x, y) { return x.updatedAt - y.updatedAt; }); }
 function pendPanelHtml(pl) {
   var rows = pl.map(function (r) {
     return "<tr><td>" + esc(r.bldg + " " + r.room) + "<br><span class='muted'>" + esc(r.danchi) + "</span></td><td>" + esc(r.name) + "</td><td>" + esc(PEND_LABEL[r.pendingMail]) + "</td><td>" + esc(shortText(r)) + "</td><td>" +
-      (r.mail ? esc(r.mail) : '<span class="tel">メールなし</span>') + '</td><td><span class="tel">' + esc(pendNote(r)) + "</span></td></tr>";
+      (r.mail ? esc(r.mail) : '<span class="tel">メールなし</span>') + '</td><td><span class="tel">' + esc(r.mail ? "" : "メールは送られません。電話で連絡してください") + "</span></td></tr>";
   }).join("");
-  return '<div class="pendbox"><div class="pendhd"><div><h2>送信待ちのメール（' + pl.length + '件）</h2><div class="muted" style="margin-top:4px">状態を直すと、ここに出ます。「メールを送信する」を押すまで、メールは届きません。送る前に、内容と宛先を確かめてください。実際の管理表では、別のシート「送信待ち」に自動で出ます。</div></div>' +
+  return '<div class="pendbox"><div class="pendhd"><div><h2>送信待ちのメール（' + pl.length + '件）</h2><div class="muted" style="margin-top:4px">「確定」にすると、ここに出ます。「メールを送信する」を押すまで、メールは届きません。送る前に、内容と宛先を確かめてください。実際の管理表では、別のシート「送信待ち」に自動で出ます。</div></div>' +
     '<button type="button" data-act="send-mails"' + (pl.length ? "" : " disabled") + '>メールを送信する</button></div>' +
     '<div class="scroll" style="margin-top:10px"><table><thead><tr><th>お部屋</th><th>お名前</th><th>送るメール</th><th>日時</th><th>宛先</th><th>注意</th></tr></thead><tbody>' +
     (rows || '<tr><td colspan="6">いま、送信待ちのメールはありません</td></tr>') + '</tbody></table></div></div>';
@@ -437,15 +437,11 @@ function rejectRes(r, why) { r.memo = why; save(); return { ok: false, why: why 
 function setStatus(no, to) {
   var r = findRes(no), from = r.status;
   if (from === to) return { ok: true };
-    var key = from + ">" + to;
+  var key = from + ">" + to;
   var reject = function (why) { return rejectRes(r, why); };
   if (key === "仮予約>確定") {
     r.status = to; queueNotice(r, "M02");
-  } else if (key === "仮予約>却下" || key === "仮予約>日程変更依頼" || key === "確定>日程変更依頼") {
-    r.status = to; r.pendingMail = null;
-  } else if (key === "確定>完了") {
-    r.status = to; r.pendingMail = null;
-  } else if (to === "キャンセル" && ["仮予約", "確定", "日程変更依頼"].indexOf(from) >= 0) {
+  } else if (PLAIN_MOVES.indexOf(key) >= 0 || (to === "キャンセル" && ["仮予約", "確定", "日程変更依頼"].indexOf(from) >= 0)) {
     r.status = to; r.pendingMail = null;
   } else if (to === "仮予約" && (from === "確定" || from === "却下" || from === "日程変更依頼")) {
     if (from === "確定" && r.pendingMail !== "M02") return reject("「確定」のメールを送ったあとは、仮予約に戻せません");
@@ -454,8 +450,6 @@ function setStatus(no, to) {
       if (hasActive(r.danchiId, r.bldg, r.room, r.no)) return reject("同じ部屋に有効な予約があるため、仮予約に戻せません");
     }
     r.status = "仮予約"; r.pendingMail = null;
-  } else if (key === "完了>確定") {
-    r.status = to; r.pendingMail = null;
   } else {
     var why = "この変更はできません";
     if (from === "キャンセル") why = "取り消した予約は戻せません。改めて予約してください";
@@ -731,7 +725,7 @@ function clerkHtml() {
     pendPanelHtml(pendList()) +
     '<div class="cols"><div><h2>枠の状況</h2><div class="scroll" style="margin-top:10px"><table><thead><tr>' + (sel === "all" ? "<th>団地</th>" : "") + '<th>日付</th><th class="num">午前</th><th class="num">午後</th><th class="num">空き</th></tr></thead><tbody>' + slotRows + '</tbody></table></div><div class="muted" style="margin-top:8px">予約件数 / 上限件数。この表は予約から自動で計算されます。書きかえる必要はありません。</div></div>' +
     '<div style="min-width:0"><h2>予約一覧（事務員が「採用の入れ替え」「状態」「備考」だけを直します）</h2><div class="muted" style="margin-top:4px">第1希望で工事できるときは、そのまま「確定」にします。難しいときは、「採用の入れ替え」で第2・第3希望に替えてから「確定」にします（押さえる枠も入れ替わります。仮予約のときだけ）。どの希望も難しいときだけ、「却下」か「日程変更依頼」にします。この2つは、メールは送られません。「連絡」が「要電話」になるので、電話で連絡して日程を決めます。</div><div class="scroll" style="margin-top:10px"><table><thead><tr><th>受付番号</th><th>お部屋</th><th>お名前・電話</th><th>予定日時（第1希望）</th><th>第2希望</th><th>第3希望</th><th>採用の入れ替え</th><th>状態</th><th>備考</th><th>連絡</th><th>ご連絡事項</th></tr></thead><tbody>' + (rows || '<tr><td colspan="11">予約はありません</td></tr>') + '</tbody></table></div>' +
-    '<div class="muted" style="margin-top:8px">「状態」を直すと、表の上の「送信待ちのメール」に出ます。内容を確かめて「メールを送信する」を押すと、まとめて送ります（試作では「送ったメール」に記録します）。押すまでメールは届きません。</div></div></div></div>';
+    '<div class="muted" style="margin-top:8px">「状態」を「確定」にすると、表の上の「送信待ちのメール」に出ます。内容を確かめて「メールを送信する」を押すと、まとめて送ります（試作では「送ったメール」に記録します）。押すまでメールは届きません。</div></div></div></div>';
 }
 function mailsHtml() {
   var items = S.mails.map(function (m) {
